@@ -187,6 +187,7 @@ let activeViewKey = "";
 let panelTimer = 0;
 let stageTimer = 0;
 let routeTimer = 0;
+let isReturningToCover = false;
 
 function applyPlacePalette(id = "") {
   paletteIds.forEach((paletteId) => document.body.classList.remove(`palette-${paletteId}`));
@@ -504,7 +505,15 @@ function scrollToPhoto(index, options = {}) {
 }
 
 function scrollToCover() {
-  document.querySelector(".cover-card")?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  isReturningToCover = true;
+  setCover();
+  window.setTimeout(() => {
+    rail.scrollTo({ left: 0, behavior: "smooth" });
+    document.querySelector(".cover-card")?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  }, 160);
+  window.setTimeout(() => {
+    isReturningToCover = false;
+  }, 900);
 }
 
 function resetToCover() {
@@ -513,6 +522,7 @@ function resetToCover() {
 }
 
 rail.addEventListener("scroll", () => {
+  if (isReturningToCover) return;
   cancelAnimationFrame(raf);
   raf = requestAnimationFrame(() => {
     const closest = getClosestIndex();
@@ -544,9 +554,11 @@ document.querySelector("#prevBtn").addEventListener("click", () => {
 });
 
 document.querySelector("#nextBtn").addEventListener("click", () => scrollToPhoto(isCover ? 0 : activePhoto + 1, { syncThumb: true }));
+document.querySelector("#homeBtn").addEventListener("click", () => scrollToCover());
 document.querySelector("#closeLightbox").addEventListener("click", () => lightbox.close());
 
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !isCover) scrollToCover();
   if (event.key === "ArrowRight") scrollToPhoto(isCover ? 0 : activePhoto + 1, { syncThumb: true });
   if (event.key === "ArrowLeft") {
     if (isCover) return;

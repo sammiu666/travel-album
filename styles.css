@@ -413,6 +413,16 @@ h1 {
   cursor: pointer;
 }
 
+.home-button {
+  font-size: 20px;
+  line-height: 1;
+}
+
+body[data-mode="cover"] .home-button {
+  opacity: 0.38;
+  pointer-events: none;
+}
+
 .rail-wrap {
   flex: 1;
   min-height: 0;

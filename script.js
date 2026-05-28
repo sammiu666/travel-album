@@ -112,7 +112,12 @@ const chapters = [
 const paletteIds = ["foshan", "yangshuo", "dangling", "shaoguan", "lixiaolu", "shenzhen", "zhuhai"];
 const params = new URLSearchParams(window.location.search);
 const requestedPalette = params.get("palette");
-const requestedChapter = Number(params.get("chapter"));
+const requestedChapterParam = params.get("chapter");
+const requestedChapter = requestedChapterParam === null ? NaN : Number(requestedChapterParam);
+
+if ("scrollRestoration" in window.history) {
+  window.history.scrollRestoration = "manual";
+}
 
 const captionMap = {
   "foshan-lingnan": "岭南天地",
@@ -181,6 +186,7 @@ let raf = 0;
 let activeViewKey = "";
 let panelTimer = 0;
 let stageTimer = 0;
+let routeTimer = 0;
 
 function applyPlacePalette(id = "") {
   paletteIds.forEach((paletteId) => document.body.classList.remove(`palette-${paletteId}`));
@@ -227,6 +233,7 @@ function transitionPanel(nextKey, update) {
 
   activeViewKey = nextKey;
   clearTimeout(panelTimer);
+  document.body.dataset.swapDirection = nextKey === "cover" ? "back" : "forward";
   document.body.classList.add("is-swapping");
 
   panelTimer = window.setTimeout(() => {
@@ -414,7 +421,7 @@ function setActive(index, options = {}) {
     applyPlacePalette(chapter.id);
     chapterLabel.textContent = chapter.label;
     placeTitle.textContent = chapter.title;
-    placeTitle.classList.toggle("is-long-title", chapter.title.length > 8);
+    placeTitle.classList.toggle("is-long-title", chapter.title.length >= 8);
     placeSummary.textContent = chapter.summary;
     photoCount.textContent = pad(chapter.photos.length);
     toneLabel.textContent = chapter.short;
@@ -437,11 +444,17 @@ function updateStagePhoto(photo, motion = "photo", options = {}) {
   if (!stage || !image || !glow) return;
 
   clearTimeout(stageTimer);
+  clearTimeout(routeTimer);
   stage.dataset.motion = motion;
   stage.dataset.direction = options.direction || "next";
   stage.classList.remove("is-photo-changing", "is-route-changing");
+  filmDock.classList.remove("is-reloading");
   void stage.offsetWidth;
-  stage.classList.add("is-photo-changing");
+  stage.classList.add(motion === "route" ? "is-route-changing" : "is-photo-changing");
+  if (motion === "route") {
+    document.body.classList.add("is-route-shifting");
+    filmDock.classList.add("is-reloading");
+  }
 
   window.setTimeout(() => {
     image.src = photo.src;
@@ -457,7 +470,12 @@ function updateStagePhoto(photo, motion = "photo", options = {}) {
 
   stageTimer = window.setTimeout(() => {
     stage.classList.remove("is-photo-changing", "is-route-changing");
-  }, 520);
+    filmDock.classList.remove("is-reloading");
+  }, motion === "route" ? 760 : 520);
+
+  routeTimer = window.setTimeout(() => {
+    document.body.classList.remove("is-route-shifting");
+  }, 880);
 }
 
 function getClosestIndex() {
@@ -487,6 +505,11 @@ function scrollToPhoto(index, options = {}) {
 
 function scrollToCover() {
   document.querySelector(".cover-card")?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+}
+
+function resetToCover() {
+  rail.scrollLeft = 0;
+  document.querySelector(".cover-card")?.scrollIntoView({ behavior: "auto", inline: "center", block: "nearest" });
 }
 
 rail.addEventListener("scroll", () => {
@@ -544,7 +567,12 @@ document.addEventListener("pointermove", (event) => {
 
 renderChapters();
 renderPhotos();
+resetToCover();
 setCover();
+
+requestAnimationFrame(() => {
+  document.body.classList.add("is-loaded");
+});
 
 if (Number.isInteger(requestedChapter) && requestedChapter >= 0 && requestedChapter < chapters.length) {
   window.setTimeout(() => {
